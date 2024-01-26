@@ -1,26 +1,36 @@
 import { HttpMethod } from "./enums";
 import { HttpBadRequest, HttpError, HttpForbidden, HttpNotFound, HttpServerError, HttpUnauthorized } from "./facade";
-import { IHttpClient } from "./http-client";
+import type { IHttpClient } from "./http-client";
 
 export class FetchHttpClient implements IHttpClient {
     constructor(
         private readonly _fetch: typeof fetch,
         private readonly _settings?: {
             baseUrl?: string;
-        }
+        },
     ) { }
 
-    public async request<T = any>({ url, method, ...options }: IHttpClient.Request): Promise<IHttpClient.Response<T>> {
+    public async request<T = any>({ method, ...options }: IHttpClient.Request): Promise<IHttpClient.Response<T>> {
         const headers = Object.assign(
             { Accept: "application/json", "Content-Type": "application/json" },
             options.headers,
         );
 
         try {
-            return await this._fetch(new URL(url, this._settings?.baseUrl), {
+            const url = new URL(options.url, this._settings?.baseUrl);
+            if (options.params) {
+                const params = new URLSearchParams(options.params);
+
+                for (const [key, value] of params) {
+                    url.searchParams.append(key, value);
+                }
+            }
+
+            return await this._fetch(url, {
                 method: method,
-                body: method == HttpMethod.Get ? null : JSON.stringify(options.body),
+                body: method === HttpMethod.Get ? null : JSON.stringify(options.body),
                 headers: headers,
+                signal: options.timeoutInMilliseconds ? AbortSignal.timeout(options.timeoutInMilliseconds) : undefined,
             }).then(this._handleResponse.bind(this));
         } catch (error) {
             if (error instanceof HttpError) {

@@ -1,7 +1,7 @@
-import { Axios, AxiosError } from "axios";
+import { AxiosError, type Axios } from "axios";
 import { HttpMethod } from "./enums";
 import { HttpBadRequest, HttpError, HttpForbidden, HttpNotFound, HttpServerError, HttpUnauthorized } from "./facade";
-import { IHttpClient } from "./http-client";
+import type { IHttpClient } from "./http-client";
 
 export class AxiosHttpClient implements IHttpClient {
     constructor(
@@ -9,20 +9,30 @@ export class AxiosHttpClient implements IHttpClient {
         private readonly _settings?: {
             baseUrl?: string;
         }
-    ) { }
+    ) {}
 
-    public async request<T = any>({ url, method, ...options }: IHttpClient.Request): Promise<IHttpClient.Response<T>> {
+    public async request<T = any>({ method, ...options }: IHttpClient.Request): Promise<IHttpClient.Response<T>> {
         const headers = Object.assign(
             { Accept: "application/json", "Content-Type": "application/json" },
-            options.headers,
+            options.headers
         );
 
         try {
+            const url = new URL(options.url, this._settings?.baseUrl);
+            if (options.params) {
+                const params = new URLSearchParams(options.params);
+
+                for (const [key, value] of params) {
+                    url.searchParams.append(key, value);
+                }
+            }
+
             const response = await this._axios.request({
-                url: new URL(url, this._settings?.baseUrl).toString(),
+                url: url.toString(),
                 method: method,
-                data: method == HttpMethod.Get ? null : JSON.stringify(options.body),
+                data: method === HttpMethod.Get ? null : JSON.stringify(options.body),
                 headers: headers,
+                signal: options.timeoutInMilliseconds ? AbortSignal.timeout(options.timeoutInMilliseconds) : undefined,
             });
 
             return {
@@ -44,7 +54,7 @@ export class AxiosHttpClient implements IHttpClient {
                     case 403:
                         throw new HttpForbidden();
                     case 404:
-                        throw new HttpNotFound(error.response.config.url ?? url.toString());
+                        throw new HttpNotFound(error.response.config.url ?? options.url.toString());
                     default:
                         throw new HttpServerError();
                 }

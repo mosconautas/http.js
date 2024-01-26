@@ -29,10 +29,9 @@
         "typescript": "^5.1.6"
     },
     "dependencies": {
-        "@mosconautas/error": "^0.0.1-beta",
-        "@mosconautas/test": "^0.0.1-beta",
-        "@mosconautas/types": "^0.0.1-beta",
-        "@mosconautas/di": "^0.0.1-beta",
+        "@mosconautas/error": "^0.0.1-alpha.0",
+        "@mosconautas/test": "^0.0.1-alpha.0",
+        "@mosconautas/types": "^0.0.1-alpha.0",
         "axios": "^1.5.1"
     }
 }
