@@ -1,3 +1,4 @@
+import { JestMock } from "@mosconautas/test";
 import {
     FetchHttpClient,
     HttpBadRequest,
@@ -11,27 +12,23 @@ import {
 
 describe(FetchHttpClient.name, () => {
     let url: URL;
-    let fetchSpy: jest.Mock<(typeof fetch)["prototype"]>;
+    let fetchMock: JestMock<any>;
     let sut: FetchHttpClient;
 
     beforeEach(() => {
         url = new URL("http://any_url");
-        fetchSpy = jest.fn();
+        fetchMock = new JestMock();
 
-        sut = new FetchHttpClient(fetchSpy);
-    });
-
-    beforeEach(() => {
-        fetchSpy.mockReset();
+        sut = new FetchHttpClient(fetchMock.that);
     });
 
     describe("shared", () => {
         it("Should always send `Content-Type` and `Accept` headers for all requests", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.Ok }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.Ok })));
 
             await sut.request({ url: url, method: HttpMethod.Get });
 
-            expect(fetchSpy).toHaveBeenCalledWith(url, {
+            expect(fetchMock).toHaveBeenCalledWith(url, {
                 method: HttpMethod.Get,
                 body: null,
                 headers: {
@@ -42,14 +39,16 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should return a `Headers` with the headers in all successful requests by `HttpClient`", async () => {
-            fetchSpy.mockResolvedValue(
-                new Response(null, {
-                    status: HttpStatusCode.Ok,
-                    headers: new Headers({
-                        any_header: "any_value",
-                        any_header_2: "any_value_2",
-                    }),
-                })
+            fetchMock.mockValueOnce(
+                Promise.resolve(
+                    new Response(null, {
+                        status: HttpStatusCode.Ok,
+                        headers: new Headers({
+                            any_header: "any_value",
+                            any_header_2: "any_value_2",
+                        }),
+                    })
+                )
             );
 
             const response = await sut.request({ url: url, method: HttpMethod.Get });
@@ -64,27 +63,29 @@ describe(FetchHttpClient.name, () => {
     });
 
     describe(HttpMethod.Get, () => {
-        it("Should call `fetch` with correct values", () => {
+        it("Should call `fetch` with correct values", async () => {
             const bodyMock = { any: "any" };
             const headersMock = { any: "any" };
 
-            fetchSpy.mockResolvedValue(
-                new Response(JSON.stringify(bodyMock), {
-                    status: HttpStatusCode.Ok,
-                    headers: {
-                        "content-type": "application/json",
-                    },
-                })
+            fetchMock.mockValueOnce(
+                Promise.resolve(
+                    new Response(JSON.stringify(bodyMock), {
+                        status: HttpStatusCode.Ok,
+                        headers: {
+                            "content-type": "application/json",
+                        },
+                    })
+                )
             );
 
-            sut.request({
+            await sut.request({
                 url: url,
                 method: HttpMethod.Get,
                 body: bodyMock,
                 headers: headersMock,
             });
 
-            expect(fetchSpy).toHaveBeenCalledWith(url, {
+            expect(fetchMock).toHaveBeenCalledWith(url, {
                 method: HttpMethod.Get,
                 body: null,
                 headers: {
@@ -96,10 +97,12 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should return `null` if `getGet` returns a 204 status code", async () => {
-            fetchSpy.mockResolvedValue(
-                new Response(null, {
-                    status: HttpStatusCode.NoContent,
-                })
+            fetchMock.mockValueOnce(
+                Promise.resolve(
+                    new Response(null, {
+                        status: HttpStatusCode.NoContent,
+                    })
+                )
             );
 
             const response = await sut.request({ url: url, method: HttpMethod.Get });
@@ -109,10 +112,12 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpBadRequest` if `getGet` returns a 400 status code", async () => {
-            fetchSpy.mockResolvedValue(
-                new Response(null, {
-                    status: HttpStatusCode.BadRequest,
-                })
+            fetchMock.mockValueOnce(
+                Promise.resolve(
+                    new Response(null, {
+                        status: HttpStatusCode.BadRequest,
+                    })
+                )
             );
 
             const promise = sut.request({ url: url, method: HttpMethod.Get });
@@ -121,10 +126,12 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpBadRequest` if `getGet` returns a 400 status code with body", async () => {
-            fetchSpy.mockResolvedValue(
-                new Response("any_message_error", {
-                    status: HttpStatusCode.BadRequest,
-                })
+            fetchMock.mockValueOnce(
+                Promise.resolve(
+                    new Response("any_message_error", {
+                        status: HttpStatusCode.BadRequest,
+                    })
+                )
             );
 
             const promise = sut.request({ url: url, method: HttpMethod.Get });
@@ -133,7 +140,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpUnauthorized` if `getGet` returns a 401 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.Unauthorized }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.Unauthorized })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Get });
 
@@ -141,7 +148,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpForbidden` if `getGet` returns a 403 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.Forbidden }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.Forbidden })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Get });
 
@@ -149,7 +156,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpNotFound` if `getGet` returns a 404 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.NotFound }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.NotFound })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Get });
 
@@ -157,7 +164,9 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpServerError` if `getGet` returns a 500 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.InternalServerError }));
+            fetchMock.mockValueOnce(
+                Promise.resolve(new Response(null, { status: HttpStatusCode.InternalServerError }))
+            );
 
             const promise = sut.request({ url: url, method: HttpMethod.Get });
 
@@ -165,7 +174,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpServerError` if `getGet` throws any unhandled error", async () => {
-            fetchSpy.mockRejectedValue(new Error("any_error"));
+            fetchMock.mockErrorOnce(new Error("any_error"));
 
             const promise = sut.request({ url: url, method: HttpMethod.Get });
 
@@ -174,20 +183,20 @@ describe(FetchHttpClient.name, () => {
     });
 
     describe(HttpMethod.Post, () => {
-        it("Should call `fetch` with correct values", () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.Ok }));
+        it("Should call `fetch` with correct values", async () => {
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.Ok })));
 
             const bodyMock = { any: "any" };
             const headersMock = { any: "any" };
 
-            sut.request({
+            await sut.request({
                 url: url,
                 method: HttpMethod.Post,
                 body: bodyMock,
                 headers: headersMock,
             });
 
-            expect(fetchSpy).toHaveBeenCalledWith(url, {
+            expect(fetchMock).toHaveBeenCalledWith(url, {
                 body: JSON.stringify(bodyMock),
                 method: HttpMethod.Post,
                 headers: {
@@ -199,7 +208,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should return `null` if `post` returns a 204 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.NoContent }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.NoContent })));
 
             const response = await sut.request({ url: url, method: HttpMethod.Post });
 
@@ -208,7 +217,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpBadRequest` if `post` returns a 400 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.BadRequest }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.BadRequest })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Post });
 
@@ -216,10 +225,12 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpBadRequest` if `post` returns a 400 status code with body", async () => {
-            fetchSpy.mockResolvedValue(
-                new Response("any_message_error", {
-                    status: HttpStatusCode.BadRequest,
-                })
+            fetchMock.mockValueOnce(
+                Promise.resolve(
+                    new Response("any_message_error", {
+                        status: HttpStatusCode.BadRequest,
+                    })
+                )
             );
 
             const promise = sut.request({ url: url, method: HttpMethod.Post });
@@ -228,7 +239,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpUnauthorized` if `post` returns a 401 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.Unauthorized }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.Unauthorized })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Post });
 
@@ -236,7 +247,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpForbidden` if `post` returns a 403 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.Forbidden }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.Forbidden })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Post });
 
@@ -244,7 +255,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpNotFound` if `post` returns a 404 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.NotFound }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.NotFound })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Post });
 
@@ -252,7 +263,9 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpServerError` if `post` returns a 500 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.InternalServerError }));
+            fetchMock.mockValueOnce(
+                Promise.resolve(new Response(null, { status: HttpStatusCode.InternalServerError }))
+            );
 
             const promise = sut.request({ url: url, method: HttpMethod.Post });
 
@@ -260,7 +273,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpServerError` if `post` throws any unhandled error", async () => {
-            fetchSpy.mockRejectedValue(new Error("any_error"));
+            fetchMock.mockErrorOnce(new Error("any_error"));
 
             const promise = sut.request({ url: url, method: HttpMethod.Post });
 
@@ -269,20 +282,20 @@ describe(FetchHttpClient.name, () => {
     });
 
     describe("patch", () => {
-        it("Should call `fetch` with correct values", () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.Ok }));
+        it("Should call `fetch` with correct values", async () => {
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.Ok })));
 
             const bodyMock = { any: "any" };
             const headersMock = { any: "any" };
 
-            sut.request({
+            await sut.request({
                 url: url,
                 method: HttpMethod.Patch,
                 body: bodyMock,
                 headers: headersMock,
             });
 
-            expect(fetchSpy).toHaveBeenCalledWith(url, {
+            expect(fetchMock).toHaveBeenCalledWith(url, {
                 body: JSON.stringify(bodyMock),
                 method: HttpMethod.Patch,
                 headers: {
@@ -294,7 +307,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should return `null` if `patch` returns a 204 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.NoContent }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.NoContent })));
 
             const response = await sut.request({
                 url: url,
@@ -306,7 +319,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpBadRequest` if `patch` returns a 400 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.BadRequest }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.BadRequest })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Patch });
 
@@ -314,10 +327,12 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpBadRequest` if `patch` returns a 400 status code with body", async () => {
-            fetchSpy.mockResolvedValue(
-                new Response("any_message_error", {
-                    status: HttpStatusCode.BadRequest,
-                })
+            fetchMock.mockValueOnce(
+                Promise.resolve(
+                    new Response("any_message_error", {
+                        status: HttpStatusCode.BadRequest,
+                    })
+                )
             );
 
             const promise = sut.request({ url: url, method: HttpMethod.Patch });
@@ -326,7 +341,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpUnauthorized` if `patch` returns a 401 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.Unauthorized }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.Unauthorized })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Patch });
 
@@ -334,7 +349,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpForbidden` if `patch` returns a 403 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.Forbidden }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.Forbidden })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Patch });
 
@@ -342,7 +357,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpNotFound` if `patch` returns a 404 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.NotFound }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.NotFound })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Patch });
 
@@ -350,7 +365,9 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpServerError` if `patch` returns a 500 status code", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.InternalServerError }));
+            fetchMock.mockValueOnce(
+                Promise.resolve(new Response(null, { status: HttpStatusCode.InternalServerError }))
+            );
 
             const promise = sut.request({ url: url, method: HttpMethod.Patch });
 
@@ -358,7 +375,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw a `HttpServerError` if `patch` throws any unhandled error", async () => {
-            fetchSpy.mockRejectedValue(new Error("any_error"));
+            fetchMock.mockErrorOnce(new Error("any_error"));
 
             const promise = sut.request({ url: url, method: HttpMethod.Patch });
 
@@ -367,20 +384,22 @@ describe(FetchHttpClient.name, () => {
     });
 
     describe(HttpMethod.Delete, () => {
-        it("Should call `request` with correct values", () => {
+        it("Should call `request` with correct values", async () => {
             const bodyMock = { any: "any" };
             const headersMock = { any: "any" };
 
-            fetchSpy.mockResolvedValue(new Response(JSON.stringify(bodyMock), { status: HttpStatusCode.Ok }));
+            fetchMock.mockValueOnce(
+                Promise.resolve(new Response(JSON.stringify(bodyMock), { status: HttpStatusCode.Ok }))
+            );
 
-            sut.request({
+            await sut.request({
                 url: url,
                 method: HttpMethod.Delete,
                 body: bodyMock,
                 headers: headersMock,
             });
 
-            expect(fetchSpy).toHaveBeenCalledWith(url, {
+            expect(fetchMock).toHaveBeenCalledWith(url, {
                 body: JSON.stringify(bodyMock),
                 method: HttpMethod.Delete,
                 headers: {
@@ -392,7 +411,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should return `null` if `delete` returns status code 204", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.NoContent }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.NoContent })));
 
             const response = await sut.request({
                 url: url,
@@ -404,10 +423,12 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw `HttpBadRequest` if `delete` throws a status code 400", async () => {
-            fetchSpy.mockResolvedValue(
-                new Response(null, {
-                    status: HttpStatusCode.BadRequest,
-                })
+            fetchMock.mockValueOnce(
+                Promise.resolve(
+                    new Response(null, {
+                        status: HttpStatusCode.BadRequest,
+                    })
+                )
             );
 
             const promise = sut.request({ url: url, method: HttpMethod.Delete });
@@ -416,10 +437,12 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw `HttpBadRequest` if `delete` throws a status code 400 with body", async () => {
-            fetchSpy.mockResolvedValue(
-                new Response("any_message_error", {
-                    status: HttpStatusCode.BadRequest,
-                })
+            fetchMock.mockValueOnce(
+                Promise.resolve(
+                    new Response("any_message_error", {
+                        status: HttpStatusCode.BadRequest,
+                    })
+                )
             );
 
             const promise = sut.request({ url: url, method: HttpMethod.Delete });
@@ -428,7 +451,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw `HttpUnauthorized` if `delete` throws a status code 401", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.Unauthorized }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.Unauthorized })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Delete });
 
@@ -436,7 +459,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw `HttpForbidden` if `delete` throws a status code 403", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.Forbidden }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.Forbidden })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Delete });
 
@@ -444,7 +467,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw `HttpNotFound` if `delete` throws a status code 404", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.NotFound }));
+            fetchMock.mockValueOnce(Promise.resolve(new Response(null, { status: HttpStatusCode.NotFound })));
 
             const promise = sut.request({ url: url, method: HttpMethod.Delete });
 
@@ -452,7 +475,9 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw `InternalServerError` if `delete` throws a status code 500", async () => {
-            fetchSpy.mockResolvedValue(new Response(null, { status: HttpStatusCode.InternalServerError }));
+            fetchMock.mockValueOnce(
+                Promise.resolve(new Response(null, { status: HttpStatusCode.InternalServerError }))
+            );
 
             const promise = sut.request({ url: url, method: HttpMethod.Delete });
 
@@ -460,7 +485,7 @@ describe(FetchHttpClient.name, () => {
         });
 
         it("Should throw `ServerError` if `delete` throws any unhandled error", async () => {
-            fetchSpy.mockRejectedValue(new Error("any_error"));
+            fetchMock.mockErrorOnce(new Error("any_error"));
 
             const promise = sut.request({ url: url, method: HttpMethod.Delete });
 

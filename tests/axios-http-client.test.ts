@@ -1,3 +1,4 @@
+import { JestMock, combine } from "@mosconautas/test";
 import { AxiosError, HttpStatusCode, type Axios } from "axios";
 import {
     AxiosHttpClient,
@@ -9,32 +10,21 @@ import {
     HttpUnauthorized,
 } from "../src";
 
-interface AxiosSpy extends Axios {
-    request: jest.Mock;
-}
-
 describe(AxiosHttpClient.name, () => {
     let url: URL;
-    let axiosSpy: AxiosSpy;
+    let axiosMock: JestMock<Axios["request"]>;
     let sut: AxiosHttpClient;
 
     beforeEach(() => {
         url = new URL("http://any_url");
-        axiosSpy = {
-            request: jest.fn(),
-        } as AxiosSpy;
+        axiosMock = new JestMock();
 
-        sut = new AxiosHttpClient(axiosSpy);
-    });
-
-    beforeEach(() => {
-        axiosSpy.request.mockReset();
-        axiosSpy.request.mockRestore();
+        sut = new AxiosHttpClient(combine<Axios>({ request: axiosMock }));
     });
 
     describe("shared", () => {
         it("Should always send `Content-Type` and `Accept` headers for all requests", async () => {
-            axiosSpy.request.mockResolvedValueOnce({
+            axiosMock.mockValueOnce({
                 data: null,
                 status: HttpStatusCode.NoContent,
                 headers: {},
@@ -42,7 +32,7 @@ describe(AxiosHttpClient.name, () => {
 
             await sut.request({ url: url, method: HttpMethod.Get });
 
-            expect(axiosSpy.request).toHaveBeenCalledWith({
+            axiosMock.assert({
                 url: url.toString(),
                 method: HttpMethod.Get,
                 data: null,
@@ -54,7 +44,7 @@ describe(AxiosHttpClient.name, () => {
         });
 
         it("Should return a `Headers` with the headers in all successful requests by `HttpClient`", async () => {
-            axiosSpy.request.mockResolvedValueOnce({
+            axiosMock.mockValueOnce({
                 data: null,
                 status: HttpStatusCode.Ok,
                 headers: {
@@ -76,7 +66,7 @@ describe(AxiosHttpClient.name, () => {
         it("Should call `axios` with correct values", () => {
             const bodyMock = { any: "any" };
             const headersMock = { any: "any" };
-            axiosSpy.request.mockResolvedValueOnce({
+            axiosMock.mockValueOnce({
                 data: bodyMock,
                 status: HttpStatusCode.Ok,
                 headers: headersMock,
@@ -89,7 +79,7 @@ describe(AxiosHttpClient.name, () => {
                 headers: headersMock,
             });
 
-            expect(axiosSpy.request).toHaveBeenCalledWith({
+            axiosMock.assert({
                 url: url.toString(),
                 method: HttpMethod.Get,
                 data: null,
@@ -102,7 +92,7 @@ describe(AxiosHttpClient.name, () => {
         });
 
         it("Should return `null` if `getGet` returns a 204 status code", async () => {
-            axiosSpy.request.mockResolvedValueOnce({
+            axiosMock.mockValueOnce({
                 data: null,
                 status: HttpStatusCode.NoContent,
                 headers: {},
@@ -115,7 +105,7 @@ describe(AxiosHttpClient.name, () => {
         });
 
         it("Should throw a `HttpBadRequest` if `getGet` returns a 400 status code", async () => {
-            axiosSpy.request.mockRejectedValueOnce(
+            axiosMock.mockErrorOnce(
                 new AxiosError("any_message_error", undefined, undefined, undefined, {
                     data: null,
                     status: HttpStatusCode.BadRequest,
@@ -127,7 +117,7 @@ describe(AxiosHttpClient.name, () => {
         });
 
         it("Should throw a `HttpBadRequest` if `getGet` returns a 400 status code with body", async () => {
-            axiosSpy.request.mockRejectedValueOnce(
+            axiosMock.mockErrorOnce(
                 new AxiosError("any_message_error", undefined, undefined, undefined, {
                     data: "any_message_error",
                     status: HttpStatusCode.BadRequest,
@@ -140,7 +130,7 @@ describe(AxiosHttpClient.name, () => {
         });
 
         it("Should throw a `HttpUnauthorized` if `getGet` returns a 401 status code", async () => {
-            axiosSpy.request.mockRejectedValueOnce(
+            axiosMock.mockErrorOnce(
                 new AxiosError("any_message_error", undefined, undefined, undefined, {
                     data: "any_message_error",
                     status: HttpStatusCode.Unauthorized,
@@ -153,7 +143,7 @@ describe(AxiosHttpClient.name, () => {
         });
 
         it("Should throw a `HttpForbidden` if `getGet` returns a 403 status code", async () => {
-            axiosSpy.request.mockRejectedValueOnce(
+            axiosMock.mockErrorOnce(
                 new AxiosError("any_message_error", undefined, undefined, undefined, {
                     data: "any_message_error",
                     status: HttpStatusCode.Forbidden,
@@ -166,7 +156,7 @@ describe(AxiosHttpClient.name, () => {
         });
 
         it("Should throw a `HttpNotFound` if `getGet` returns a 404 status code", async () => {
-            axiosSpy.request.mockRejectedValueOnce(
+            axiosMock.mockErrorOnce(
                 new AxiosError("any_message_error", undefined, undefined, undefined, {
                     config: { url: url.toString() },
                     data: "any_message_error",
@@ -180,7 +170,7 @@ describe(AxiosHttpClient.name, () => {
         });
 
         it("Should throw a `HttpServerError` if `getGet` returns a 500 status code", async () => {
-            axiosSpy.request.mockRejectedValueOnce(
+            axiosMock.mockErrorOnce(
                 new AxiosError("any_message_error", undefined, undefined, undefined, {
                     data: "any_message_error",
                     status: HttpStatusCode.InternalServerError,
@@ -193,7 +183,7 @@ describe(AxiosHttpClient.name, () => {
         });
 
         it("Should throw a `HttpServerError` if `getGet` throws any unhandled error", async () => {
-            axiosSpy.request.mockRejectedValueOnce(new Error("any_error"));
+            axiosMock.mockErrorOnce(new Error("any_error"));
 
             const promise = sut.request({ url: url, method: HttpMethod.Get });
 
