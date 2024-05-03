@@ -7,7 +7,7 @@ export class AxiosHttpClient implements IHttpClient {
     constructor(
         private readonly _axios: Axios,
         private readonly _settings?: {
-            baseUrl?: string;
+            baseUrl?: string | URL;
         }
     ) {}
 

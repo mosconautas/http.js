@@ -6,7 +6,7 @@ export class FetchHttpClient implements IHttpClient {
     constructor(
         private readonly _fetch: typeof fetch,
         private readonly _settings?: {
-            baseUrl?: string;
+            baseUrl?: string | URL;
         },
     ) { }
 
