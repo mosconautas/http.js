@@ -1,5 +1,14 @@
 import { HttpMethod } from "./enums";
-import { HttpBadRequest, HttpError, HttpForbidden, HttpNotFound, HttpServerError, HttpUnauthorized } from "./facade";
+import {
+    HttpBadRequest,
+    HttpError,
+    HttpForbidden,
+    HttpInternalServerError,
+    HttpNotFound,
+    HttpResponse,
+    HttpUnauthorized,
+    HttpUnprocessableEntity,
+} from "./facade";
 import type { IHttpClient } from "./http-client";
 
 export class FetchHttpClient implements IHttpClient {
@@ -8,7 +17,7 @@ export class FetchHttpClient implements IHttpClient {
         private readonly _settings?: {
             baseUrl?: string | URL;
         },
-    ) { }
+    ) {}
 
     public async request<T = any>({ method, ...options }: IHttpClient.Request): Promise<IHttpClient.Response<T>> {
         const headers = Object.assign(
@@ -37,44 +46,55 @@ export class FetchHttpClient implements IHttpClient {
                 throw error;
             }
 
-            throw new HttpServerError();
+            throw new Error(error instanceof Error ? error.message : "An unknown error occurred during the request.");
         }
     }
 
-    private async _handleResponse<T = any>(httpResponse: Response): Promise<IHttpClient.Response<T>> {
-        const body = await this._handleBody(httpResponse);
+    private async _handleResponse<T = any>(response: Response): Promise<IHttpClient.Response<T>> {
+        const body = await this._handleBody(response);
 
-        if (httpResponse.ok) {
+        if (response.ok) {
             return {
-                body: httpResponse.status === 204 ? null : body,
-                statusCode: httpResponse.status,
-                headers: httpResponse.headers,
+                body: response.status === 204 ? null : body,
+                statusCode: response.status,
+                headers: response.headers,
             };
         }
 
-        switch (httpResponse.status) {
+        const httpResponse = new HttpResponse(
+            response.url,
+            body,
+            Object.fromEntries(response.headers.entries()),
+            response.status,
+        );
+
+        switch (httpResponse.statusCode) {
             case 400:
-                throw new HttpBadRequest(body);
+                throw new HttpBadRequest(httpResponse);
             case 401:
-                throw new HttpUnauthorized();
+                throw new HttpUnauthorized(httpResponse);
             case 403:
-                throw new HttpForbidden();
+                throw new HttpForbidden(httpResponse);
             case 404:
-                throw new HttpNotFound(httpResponse.url);
+                throw new HttpNotFound(httpResponse);
+            case 422:
+                throw new HttpUnprocessableEntity(httpResponse);
+            case 500:
+                throw new HttpInternalServerError(httpResponse);
             default:
-                throw new HttpServerError();
+                throw new HttpError(httpResponse, "An unexpected server error occurred.");
         }
     }
 
-    private async _handleBody(httpResponse: Response) {
-        if (!httpResponse.body) {
+    private async _handleBody(response: Response) {
+        if (!response.body) {
             return null;
         }
 
-        if (httpResponse.headers.get("content-type")?.includes("application/json")) {
-            return await httpResponse.json();
+        if (response.headers.get("content-type")?.includes("application/json")) {
+            return await response.json();
         }
 
-        return await httpResponse.text();
+        return await response.text();
     }
 }

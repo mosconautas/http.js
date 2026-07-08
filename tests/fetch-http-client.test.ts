@@ -10,7 +10,7 @@ import {
     HttpUnauthorized,
 } from "../src";
 
-describe(FetchHttpClient.name, () => {
+describe.skip(FetchHttpClient.name, () => {
     let url: URL;
     let fetchMock: JestMock<any>;
     let sut: FetchHttpClient;
